@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Physio Timer</title>
+
+<style>
+
+body {
+    font-family: Arial, sans-serif;
+    background: #111;
+    color: white;
+    text-align: center;
+    margin: 20px;
+}
+
+.controls {
+    margin: 20px auto;
+    max-width: 450px;
+}
+
+.controls label {
+    display: block;
+    margin: 6px;
+    font-size: 20px;
+}
+
+input {
+    width: 90px;
+    font-size: 20px;
+}
+
+button {
+    font-size: 28px;
+    padding: 10px 25px;
+    margin: 8px;
+}
+
+.display-set {
+    font-size: 60px;
+    margin-top: 20px;
+}
+
+.display-rep {
+    font-size: 60px;
+}
+
+.display-phase {
+    font-size: 80px;
+    margin-top: 10px;
+}
+
+.display-timer {
+    font-size: 180px;
+    margin-top: 10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="controls">
+
+<label>Hold time (s):
+<input id="holdInput" type="number" value="10">
+</label>
+
+<label>Reset time (s):
+<input id="resetInput" type="number" value="5">
+</label>
+
+<label>Rest between sets (s):
+<input id="restInput" type="number" value="60">
+</label>
+
+<label>Reps per set:
+<input id="repsInput" type="number" value="10">
+</label>
+
+<label>Number of sets:
+<input id="setsInput" type="number" value="3">
+</label>
+
+<label>
+<input type="checkbox" id="beepToggle" checked>
+Enable beeps
+</label>
+
+</div>
+
+<div>
+<button onclick="startTimer()">Start</button>
+<button onclick="stopTimer()">Stop</button>
+<button onclick="resetTimer()">Reset</button>
+</div>
+
+<div class="display-set" id="set">Set 1 of 3</div>
+<div class="display-rep" id="rep">Rep 1 of 10</div>
+<div class="display-phase" id="phase">Hold</div>
+<div class="display-timer" id="timer">10</div>
+
+<script>
+
+let HOLD_TIME = 10
+let RESET_TIME = 5
+let REST_TIME = 60
+let REPS_PER_SET = 10
+let NUM_SETS = 3
+
+let setNum = 1
+let repNum = 1
+let phase = "Hold"
+let timeLeft = HOLD_TIME
+
+let interval = null
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+
+function beep(freq = 880, duration = 0.15) {
+
+    if (!document.getElementById("beepToggle").checked) return
+
+    const osc = audioCtx.createOscillator()
+    const gain = audioCtx.createGain()
+
+    osc.frequency.value = freq
+    osc.type = "sine"
+
+    osc.connect(gain)
+    gain.connect(audioCtx.destination)
+
+    osc.start()
+
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        audioCtx.currentTime + duration
+    )
+
+    osc.stop(audioCtx.currentTime + duration)
+
+}
+
+function doubleBeep() {
+
+    beep(880,0.12)
+
+    setTimeout(() => {
+        beep(880,0.12)
+    },200)
+
+}
+
+function readInputs() {
+
+    HOLD_TIME = parseInt(document.getElementById("holdInput").value)
+    RESET_TIME = parseInt(document.getElementById("resetInput").value)
+    REST_TIME = parseInt(document.getElementById("restInput").value)
+    REPS_PER_SET = parseInt(document.getElementById("repsInput").value)
+    NUM_SETS = parseInt(document.getElementById("setsInput").value)
+
+}
+
+function updateDisplay() {
+
+    document.getElementById("set").innerText =
+        `Set ${setNum} of ${NUM_SETS}`
+
+    document.getElementById("rep").innerText =
+        `Rep ${repNum} of ${REPS_PER_SET}`
+
+    document.getElementById("phase").innerText = phase
+
+    document.getElementById("timer").innerText = timeLeft
+
+}
+
+function tick() {
+
+    if (timeLeft > 0) {
+        timeLeft--
+        updateDisplay()
+        return
+    }
+
+    if (phase === "Hold") {
+
+        if (repNum < REPS_PER_SET) {
+
+            phase = "Reset"
+            timeLeft = RESET_TIME
+            beep(600)
+
+        }
+
+        else if (setNum < NUM_SETS) {
+
+            phase = "Rest"
+            timeLeft = REST_TIME
+            doubleBeep()
+
+        }
+
+        else {
+
+            phase = "Complete"
+            tripleBeep()
+            updateDisplay()
+            stopTimer()
+            return
+
+        }
+
+    }
+
+    else if (phase === "Reset") {
+
+        repNum++
+        phase = "Hold"
+        timeLeft = HOLD_TIME
+        beep(900)
+
+    }
+
+    else if (phase === "Rest") {
+
+        setNum++
+        repNum = 1
+        phase = "Hold"
+        timeLeft = HOLD_TIME
+        beep(900)
+
+    }
+
+    updateDisplay()
+
+}
+
+function tripleBeep(){
+
+    beep(1000,0.12)
+
+    setTimeout(()=>beep(1000,0.12),200)
+    setTimeout(()=>beep(1000,0.12),400)
+
+}
+
+function startTimer() {
+
+    if (interval !== null) return
+
+    readInputs()
+
+    if (phase === "Hold" && timeLeft === 0)
+        timeLeft = HOLD_TIME
+
+    interval = setInterval(tick, 1000)
+
+}
+
+function stopTimer() {
+
+    if (interval !== null) {
+        clearInterval(interval)
+        interval = null
+    }
+
+}
+
+function resetTimer() {
+
+    stopTimer()
+
+    readInputs()
+
+    setNum = 1
+    repNum = 1
+    phase = "Hold"
+    timeLeft = HOLD_TIME
+
+    updateDisplay()
+
+}
+
+updateDisplay()
+
+</script>
+
+</body>
+</html>
